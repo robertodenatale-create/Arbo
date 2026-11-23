@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbo – Dashboard</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --muted:#6b6a65; --line:#e2e0d8;
+          --accent:#0b6e4f; --good:#e3f3ea; --bad:#b3261e; --warn:#8a5a00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#171716; --card:#222220; --ink:#ecebe6; --muted:#a09f98; --line:#3a3936;
+            --accent:#4fc39a; --good:#1d3a2e; --bad:#ff8a80; --warn:#e6b450; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 -apple-system, system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:16px 20px 0; max-width:1200px; margin:auto; }
+  h1 { font-size:20px; margin:0 0 12px; }
+  nav { display:flex; gap:4px; border-bottom:1px solid var(--line); }
+  nav button { background:none; border:0; padding:10px 14px; font:inherit; color:var(--muted);
+               border-bottom:2px solid transparent; cursor:pointer; }
+  nav button.on { color:var(--ink); border-color:var(--accent); font-weight:600; }
+  main { max-width:1200px; margin:auto; padding:16px 20px 60px; }
+  section { display:none; } section.on { display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  .riga { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .muted { color:var(--muted); font-size:13px; }
+  button.az { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 16px; font:inherit; font-weight:600; cursor:pointer; }
+  @media (prefers-color-scheme: dark) { button.az { color:#10201a; } }
+  button.az:disabled { opacity:.5; }
+  button.sec, a.sec { background:none; border:1px solid var(--line); color:var(--ink); border-radius:8px;
+                      padding:8px 14px; font:inherit; cursor:pointer; text-decoration:none; }
+  textarea, input, select { font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line);
+                            border-radius:6px; padding:7px 8px; }
+  textarea { width:100%; min-height:110px; font-family:ui-monospace, Menlo, monospace; font-size:13px; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; }
+  th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; font-size:12px; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  td.wrap { white-space:normal; min-width:180px; }
+  tr.ok td { background:var(--good); }
+  .neg { color:var(--bad); } .avv { color:var(--warn); }
+  #forn input { width:100%; min-width:70px; border:0; background:none; padding:4px; }
+  #forn td { padding:2px 4px; }
+  #forn td:nth-child(1) input, #forn td:nth-child(3) input { min-width:190px; }
+  .campi { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:14px; }
+  .campi label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+  .campi label.chk { flex-direction:row; align-items:center; gap:8px; color:var(--ink); }
+  #msg { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--bg);
+         padding:10px 16px; border-radius:8px; display:none; max-width:90vw; }
+  .demo { background:var(--warn); color:#fff; border-radius:5px; padding:1px 7px; font-size:12px; margin-left:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 style="display:flex;align-items:center;gap:8px">Arbo <span id="badge"></span>
+    <button class="sec" id="esci" style="margin-left:auto;font-size:13px;font-weight:400">Esci</button></h1>
+  <nav>
+    <button data-tab="off" class="on">Caccia offerte</button>
+    <button data-tab="ue">Watchlist UE → IT</button>
+    <button data-tab="cina">Fornitori Cina</button>
+    <button data-tab="imp">Impostazioni</button>
+  </nav>
+</header>
+<main>
+  <section id="off" class="on">
+    <div class="card">
+      <h2>Cali di prezzo su Amazon DE, FR, ES da rivendere in Italia</h2>
+      <div class="riga">
+        <button class="az" id="run-off">Cerca offerte ora</button>
+        <button class="sec" id="add-watch">Aggiungi i candidati alla watchlist</button>
+        <a class="sec" href="/api/export?modo=offerte">Scarica CSV</a>
+        <span class="muted" id="info-off"></span>
+      </div>
+      <p class="muted" id="scarti"></p>
+      <p class="muted">Restano solo i prodotti che superano tutti i filtri delle Impostazioni. Ogni ricerca consuma circa 4 token Keepa per prodotto analizzato.</p>
+    </div>
+    <div class="card scroll"><table id="tab-off"></table></div>
+  </section>
+
+  <section id="ue">
+    <div class="card">
+      <h2>Prodotti da controllare (un ASIN per riga)</h2>
+      <textarea id="watch" spellcheck="false"></textarea>
+      <div class="riga" style="margin-top:10px">
+        <button class="az" id="run-ue">Salva e analizza</button>
+        <a class="sec" href="/api/export?modo=ue">Scarica CSV</a>
+        <span class="muted" id="info-ue"></span>
+      </div>
+    </div>
+    <div class="card scroll"><table id="tab-ue"></table></div>
+  </section>
+
+  <section id="cina">
+    <div class="card">
+      <h2>Prodotti dei fornitori</h2>
+      <div class="scroll"><table id="forn"></table></div>
+      <div class="riga" style="margin-top:10px">
+        <button class="sec" id="add-forn">+ Aggiungi prodotto</button>
+        <button class="az" id="run-cina">Salva e analizza</button>
+        <a class="sec" href="/api/export?modo=cina">Scarica CSV</a>
+        <span class="muted" id="info-cina"></span>
+      </div>
+      <p class="muted">Il margine include la pubblicità Amazon impostata nelle Impostazioni. Dazio: 0.027 = 2,7%. Costi fissi: spedizioniere, sdoganamento e campioni per l'intero ordine.</p>
+    </div>
+    <div class="card scroll"><table id="tab-cina"></table></div>
+  </section>
+
+  <section id="imp">
+    <div class="card">
+      <h2>Impostazioni</h2>
+      <div class="campi">
+        <label class="chk"><input type="checkbox" id="c-demo"> Modalità demo (dati finti)</label>
+        <label class="chk"><input type="checkbox" id="c-con_piva"> Acquisti UE con partita IVA</label>
+        <label>Chiave API Keepa <input type="password" id="c-keepa_key" autocomplete="off"><span id="chiave"></span></label>
+        <label>Regime fiscale <select id="c-regime"><option>ordinario</option><option>forfettario</option></select></label>
+        <label>ROI minimo UE (0.20 = 20%) <input type="number" step="0.01" id="c-roi_min_ue"></label>
+        <label>ROI minimo Cina <input type="number" step="0.01" id="c-roi_min_cina"></label>
+        <label>Spedizione in Italia per unità (€) <input type="number" step="0.1" id="c-spedizione"></label>
+        <label>Pubblicità prodotti Cina (0.15 = 15% del prezzo) <input type="number" step="0.01" min="0" id="c-pubblicita_cina"></label>
+        <label>Cambio USD → EUR <input type="number" step="0.001" id="c-cambio"></label>
+        <label>Ricontrolla watchlist ogni N ore (0 = mai) <input type="number" step="1" min="0" id="c-intervallo_ore"></label>
+      </div>
+      <h2 style="margin-top:20px">Filtri della caccia alle offerte</h2>
+      <div class="campi">
+        <label>Calo minimo sulla media 90 giorni (0.40 = 40%) <input type="number" step="0.05" id="c-sconto_min"></label>
+        <label>Prezzo minimo (€) <input type="number" step="1" id="c-prezzo_min"></label>
+        <label>Prezzo massimo (€) <input type="number" step="1" id="c-prezzo_max"></label>
+        <label>Massimo venditori su Amazon.it <input type="number" step="1" id="c-max_venditori"></label>
+        <label>Vendite minime al mese in Italia <input type="number" step="10" id="c-min_vendite"></label>
+        <label>Prodotti da analizzare per mercato (max 150) <input type="number" step="10" max="150" id="c-max_candidati"></label>
+        <label>Cerca offerte ogni N ore (0 = mai) <input type="number" step="1" min="0" id="c-intervallo_offerte_ore"></label>
+      </div>
+      <div class="riga" style="margin-top:14px"><button class="az" id="salva-imp">Salva impostazioni</button></div>
+      <p class="muted">La chiave resta sul server (file dati/config.json o variabile KEEPA_API_KEY) e non viene mai mostrata qui. Ogni controllo automatico consuma token Keepa.</p>
+    </div>
+  </section>
+</main>
+<div id="msg"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const CAMPI_F = ["nome","ean","parole_chiave","prezzo_usd","quantita","nolo_usd_unita","aliquota_dazio","costi_fissi_eur"];
+const COL_UE = [["titolo","Prodotto","wrap"],["asin","ASIN"],["compra_su","Compra su"],["prezzo_origine","Prezzo lì","num"],
+  ["prezzo_it","Prezzo IT","num"],["costo_unita","Costo","num"],["utile_per_unita","Utile/pz","num"],["roi_pct","ROI %","num"],
+  ["tua_quota_mese","Tua quota/mese","num"],["utile_mese_stimato","Utile/mese","num"],["avvisi","Avvisi","wrap avv"]];
+const COL_OFF = [["titolo","Prodotto","wrap"],["asin","ASIN"],["compra_su","Compra su"],["prezzo_origine","Prezzo lì","num"],
+  ["sconto_origine_pct","Sconto %","num"],["prezzo_it","Prezzo IT","num"],["utile_per_unita","Utile/pz","num"],["roi_pct","ROI %","num"],
+  ["venditori_it","Venditori IT","num"],["vendite_it_mese","Vendite IT/mese","num"],["utile_mese_stimato","Utile/mese","num"],["avvisi","Avvisi","wrap avv"]];
+const COL_CINA = [["prodotto","Prodotto","wrap"],["costo_unita","Costo sbarcato","num"],["prezzo_mercato_it","Prezzo mercato","num"],
+  ["pubblicita","Pubblicità/pz","num"],["utile_per_unita","Utile/pz","num"],["roi_pct","ROI %","num"],["pubblicita_max_pct","Pubbl. max %","num"],["prezzo_minimo_vendita","Prezzo minimo","num"],
+  ["mesi_per_vendere_ordine","Mesi per vendere","num"],["capitale_ordine","Capitale ordine","num"],["esito","Esito"],["avvisi","Avvisi","wrap avv"]];
+
+let candidati = [];
+function msg(t) { const m = $("#msg"); m.textContent = t; m.style.display = "block"; clearTimeout(msg.t); msg.t = setTimeout(() => m.style.display = "none", 5000); }
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {});
+  if (r.status === 401) { location.href = "/login"; throw new Error("Sessione scaduta"); }
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.errore || "Errore");
+  return j;
+}
+
+function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+
+function tabella(sel, colonne, righe, okFn) {
+  const t = $(sel); t.replaceChildren();
+  if (!righe.length) { t.append(el("caption", "Nessun risultato per ora.", "muted")); return; }
+  const h = el("tr"); colonne.forEach(c => h.append(el("th", c[1], (c[2]||"").includes("num") ? "num" : ""))); t.append(h);
+  righe.forEach(r => {
+    const tr = el("tr", null, okFn(r) ? "ok" : "");
+    colonne.forEach(([k,,cls]) => {
+      let v = r[k]; if (v == null) v = "";
+      const td = el("td", typeof v === "number" ? v.toLocaleString("it-IT", {maximumFractionDigits:2}) : v, cls || "");
+      if (typeof v === "number" && v < 0) td.classList.add("neg");
+      tr.append(td);
+    });
+    t.append(tr);
+  });
+}
+
+function rigaForn(r = {}) {
+  const tr = el("tr");
+  CAMPI_F.forEach(c => { const td = el("td"), i = el("input"); i.value = r[c] ?? ""; i.dataset.c = c; td.append(i); tr.append(td); });
+  const x = el("button", "✕", "sec"); x.onclick = () => tr.remove(); const td = el("td"); td.append(x); tr.append(td);
+  return tr;
+}
+
+function mostra(s) {
+  $("#badge").replaceChildren(...(s.config.demo ? [el("span", "DEMO", "demo")] : []));
+  $("#watch").value = s.watchlist.join("\n");
+  const f = $("#forn"); f.replaceChildren();
+  const h = el("tr"); CAMPI_F.concat("").forEach(c => h.append(el("th", c.replaceAll("_", " ")))); f.append(h);
+  s.fornitori.forEach(r => f.append(rigaForn(r)));
+  tabella("#tab-ue", COL_UE, s.ue.righe, r => r.ok);
+  tabella("#tab-cina", COL_CINA, s.cina.righe, r => r.esito === "OK");
+  tabella("#tab-off", COL_OFF, s.offerte.righe, () => true);
+  candidati = s.offerte.righe.map(r => r.asin);
+  const sc = s.offerte.scartati || {};
+  $("#scarti").textContent = s.offerte.quando
+    ? `Analizzati ${s.offerte.analizzati} prodotti, ${s.offerte.righe.length} candidati. Scartati: ` +
+      (Object.entries(sc).map(([k, v]) => `${v} ${k}`).join(", ") || "nessuno") + "."
+    : "";
+  const info = x => x.quando ? `Ultimo controllo: ${x.quando}${x.demo ? " (demo)" : ""}${x.token_rimasti != null ? " · token Keepa: " + x.token_rimasti : ""}` : "";
+  $("#info-ue").textContent = info(s.ue); $("#info-cina").textContent = info(s.cina); $("#info-off").textContent = info(s.offerte);
+  for (const [k, v] of Object.entries(s.config)) {
+    const i = $("#c-" + k); if (!i) continue;
+    if (i.type === "checkbox") i.checked = !!v; else i.value = v;
+  }
+  $("#c-keepa_key").value = "";
+  $("#chiave").textContent = s.config.chiave_presente ? "Chiave salvata ✓ (scrivi qui per sostituirla)" : "Nessuna chiave salvata";
+}
+
+async function azione(btn, fn) {
+  btn.disabled = true; const t = btn.textContent; btn.textContent = "Attendi…";
+  try { mostra(await fn()); msg("Fatto"); } catch (e) { msg(e.message); }
+  btn.disabled = false; btn.textContent = t;
+}
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button, section").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); $("#" + b.dataset.tab).classList.add("on");
+});
+
+$("#esci").onclick = async () => { await api("/api/logout", {}); location.href = "/login"; };
+$("#run-off").onclick = e => azione(e.target, () => api("/api/esegui", {modo: "offerte"}));
+$("#add-watch").onclick = e => azione(e.target, () => {
+  if (!candidati.length) throw new Error("Nessun candidato da aggiungere");
+  return api("/api/watchlist/aggiungi", {asin: candidati});
+});
+$("#run-ue").onclick = e => azione(e.target, async () => {
+  await api("/api/watchlist", {asin: $("#watch").value.split(/[\s,;]+/)});
+  return api("/api/esegui", {modo: "ue"});
+});
+$("#add-forn").onclick = () => $("#forn").append(rigaForn({aliquota_dazio: "0.027", costi_fissi_eur: "0", nolo_usd_unita: "0"}));
+$("#run-cina").onclick = e => azione(e.target, async () => {
+  const righe = [...document.querySelectorAll("#forn tr")].slice(1).map(tr =>
+    Object.fromEntries([...tr.querySelectorAll("input")].map(i => [i.dataset.c, i.value.trim().replace(",", ".")])));
+  await api("/api/fornitori", {righe});
+  return api("/api/esegui", {modo: "cina"});
+});
+$("#salva-imp").onclick = e => azione(e.target, () => {
+  const c = {};
+  document.querySelectorAll("[id^='c-']").forEach(i => {
+    const k = i.id.slice(2);
+    c[k] = i.type === "checkbox" ? i.checked : i.type === "number" ? Number(i.value) : i.value;
+  });
+  return api("/api/config", c);
+});
+
+api("/api/stato").then(mostra).catch(e => msg(e.message));
+setInterval(() => { if (!document.activeElement || document.activeElement === document.body) api("/api/stato").then(mostra).catch(() => {}); }, 120000);
+</script>
+</body>
+</html>
